@@ -2,11 +2,12 @@
 title Jobs Tracker V2
 cd /d "%~dp0"
 
-:: Create a Desktop shortcut with the app icon on first run
+:: Create a Desktop shortcut with the app icon on first run.
+:: The shortcut starts run_hidden.pyw, which does the same as this file without a console window.
 if not exist "%USERPROFILE%\Desktop\Jobs Tracker V2.lnk" (
     if exist "%~dp0static\favicon.ico" (
         echo Creating Desktop shortcut...
-        powershell -NoProfile -ExecutionPolicy Bypass -Command "$s = (New-Object -ComObject WScript.Shell).CreateShortcut('%USERPROFILE%\Desktop\Jobs Tracker V2.lnk'); $s.TargetPath = '%~f0'; $s.WorkingDirectory = '%~dp0'; $s.IconLocation = '%~dp0static\favicon.ico'; $s.Save()"
+        powershell -NoProfile -ExecutionPolicy Bypass -Command "$s = (New-Object -ComObject WScript.Shell).CreateShortcut('%USERPROFILE%\Desktop\Jobs Tracker V2.lnk'); $s.TargetPath = '%~dp0run_hidden.pyw'; $s.WorkingDirectory = '%~dp0'; $s.IconLocation = '%~dp0static\favicon.ico'; $s.Save()"
     )
 )
 
@@ -33,8 +34,11 @@ echo [3/3] Starting the server...
 echo Your browser will open automatically in a few seconds.
 echo NOTE: the page shows the saved listings right away and then
 echo refreshes dev.bg/LinkedIn/jobs.bg in the background.
-echo To stop the server, close this window or press CTRL+C.
+echo To stop the server, use the Exit button on the page, close this window
+echo or press CTRL+C.
 echo -------------------------------------------------------------------
 start "" cmd /c "timeout /t 4 /nobreak > nul & start http://127.0.0.1:5001"
 python app.py
-pause
+:: Keep the window open only when the server stopped with an error; after the
+:: Exit button on the page it exits with code 0 and the window closes by itself.
+if errorlevel 1 pause

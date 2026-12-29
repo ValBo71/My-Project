@@ -59,6 +59,8 @@ This version (**Observer v2**) is an upgraded version of the original observer p
 02.ObserverV2/
 │
 ├── run.bat                     # Windows startup file (installs dependencies, runs on port 5001)
+├── run_hidden.pyw              # Same as run.bat, but without a console window
+├── stop.pyw                    # Stops the server (needed when it runs without a console window)
 ├── run_mac.command             # macOS startup file (self-installing, same setup as run.bat)
 ├── app.py                      # Flask server, API endpoints, and web controllers
 ├── config.py                   # Global configuration settings (port 5001, defaults)
@@ -85,6 +87,16 @@ This version (**Observer v2**) is an upgraded version of the original observer p
 
 ### Automatic Startup (Windows)
 Double-click the **`run.bat`** file in this directory. The script will install the required Python packages (Flask, BeautifulSoup4, lxml, Playwright), download the Chromium browser Playwright needs for LinkedIn/jobs.bg scraping, start the server, and open the app in your default browser.
+
+### Startup Without a Console Window (Windows)
+Double-click **`run_hidden.pyw`** (the Desktop shortcut created by `run.bat` points to it). It performs the same steps as `run.bat`, but no console window is shown: the server keeps running in the background until you press the **Изход** (Exit) button on the page, double-click **`stop.pyw`**, or log off. Starting it again while the server is running only opens the browser.
+
+* Server output is in `app.log`; installation output and startup errors are in `launcher.log`.
+* If a step fails, a message box reports it.
+* Use `run.bat` when you want to watch the log live in a console.
+
+### Stopping the Application
+Press the **Изход** (Exit) button in the page header and confirm. The server stops (a refresh that is still running is aborted) and the page shows "Сървърът е спрян". Browsers only let a page close a tab that a script opened, so the tab usually stays open and has to be closed by hand. When the app was started with `run.bat`, its console window closes by itself.
 
 ### Automatic Startup (macOS)
 Double-click the **`run_mac.command`** file in Finder (or run `./run_mac.command` in Terminal). It does the same setup as `run.bat`: finds a Python 3 interpreter (or downloads a portable one if none is installed), installs the required packages and Chromium, starts the server, and opens the app in your default browser.

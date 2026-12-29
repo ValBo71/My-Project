@@ -349,6 +349,30 @@ def api_clear_database():
     else:
         return jsonify({'success': False, 'error': 'Грешка при изчистване на базата данни.'})
 
+def _exit_process():
+    """Ends the server process (and, in debug mode, the reloader process watching it)."""
+    logging.shutdown()  # flush app.log
+    # os._exit stops at once, even in the middle of a refresh cycle; Playwright's driver
+    # notices that its parent is gone and closes its browser. Exit code 0 also makes the
+    # reloader's watcher process exit instead of restarting the server.
+    os._exit(0)
+
+@app.route('/api/shutdown', methods=['POST'])
+def api_shutdown():
+    """
+    API endpoint behind the "Изход" button: stops the server.
+    Expects JSON: { "confirm": true }. Requiring a JSON body means a plain HTML
+    form from another site cannot trigger it (on top of the Origin check).
+    """
+    data = request.get_json(silent=True)
+    if not request.is_json or not isinstance(data, dict) or data.get('confirm') is not True:
+        return jsonify({'success': False, 'error': 'Липсва потвърждение за спиране.'}), 400
+
+    logger.info("Shutdown requested from the UI. Stopping the server...")
+    # Delay the exit so that this response reaches the browser first.
+    threading.Timer(0.5, _exit_process).start()
+    return jsonify({'success': True})
+
 if __name__ == '__main__':
     logger.info(f"Starting Flask server on port {PORT}...")
     app.run(host='127.0.0.1', port=PORT, debug=FLASK_DEBUG)

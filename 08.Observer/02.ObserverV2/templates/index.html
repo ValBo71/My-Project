@@ -29,6 +29,13 @@
                     </svg>
                     <span id="refreshBtnText">Обнови обявите</span>
                 </button>
+                <button id="exitBtn" class="btn btn-exit" title="Спира сървъра и затваря приложението">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+                        <line x1="12" y1="2" x2="12" y2="12"></line>
+                    </svg>
+                    <span>Изход</span>
+                </button>
             </div>
         </header>
 
@@ -1371,6 +1378,54 @@
         }
 
         refreshBtn.addEventListener('click', runRefresh);
+
+        // Exit: stops the server, then closes the page
+        const exitBtn = document.getElementById('exitBtn');
+
+        async function exitApp() {
+            if (!confirm('Да спра ли сървъра и да затворя приложението?')) return;
+            exitBtn.disabled = true;
+
+            try {
+                const response = await fetch('/api/shutdown', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ confirm: true })
+                });
+                if (!response.ok) {
+                    // The server answered but refused, so it is still running
+                    exitBtn.disabled = false;
+                    showToastBanner(false, 'Сървърът не можа да бъде спрян.');
+                    return;
+                }
+            } catch (error) {
+                // No answer at all: the server is already stopped, which is what was asked for
+                console.error('Server unreachable on exit:', error);
+            }
+
+            showStoppedScreen();
+            // Browsers close a tab from a script only if a script opened it; otherwise this
+            // does nothing and the "server stopped" screen stays.
+            window.close();
+        }
+
+        // Covers the page instead of replacing it, so a refresh that was still running
+        // can finish its error handling against the elements it expects.
+        function showStoppedScreen() {
+            const screen = document.createElement('div');
+            screen.className = 'stopped-screen';
+            screen.innerHTML = `
+                <div class="stopped-card">
+                    <h2>Сървърът е спрян</h2>
+                    <p>Можете да затворите този раздел. За да работите отново с приложението, стартирайте го наново.</p>
+                </div>
+            `;
+            document.body.appendChild(screen);
+        }
+
+        exitBtn.addEventListener('click', exitApp);
 
         function showToastBanner(isSuccess, message) {
             // Remove existing status banner if any
