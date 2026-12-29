@@ -7,7 +7,7 @@ import threading
 # Add current directory to python path to avoid import issues
 sys.path.append(os.path.abspath(os.path.dirname(__file__)))
 
-from config import DEV_BG_URL, PORT, FLASK_DEBUG
+from config import DEV_BG_URL, PORT, FLASK_DEBUG, JOBS_BG_ENABLED
 from database import init_db, save_job, get_all_jobs, update_job_flag, update_job_status, get_all_companies, update_company
 from scraper import fetch_html, fetch_job_details, scrape_linkedin_jobs, scrape_jobs_bg_jobs
 from parser import parse_job_listings, parse_job_detail_page
@@ -103,18 +103,23 @@ def _run_refresh_cycle():
         errors.append(f"LinkedIn error: {e}")
         
     # --- Part 3: Scrape jobs.bg ---
-    try:
-        jobs_bg_jobs = scrape_jobs_bg_jobs()
-        for job in jobs_bg_jobs:
-            if save_job(job):
-                new_jobs_saved += 1
-    except Exception as e:
-        logger.error(f"Error during jobs.bg scrape: {e}")
-        errors.append(f"jobs.bg error: {e}")
-        
+    sources_attempted = 2
+    if JOBS_BG_ENABLED:
+        sources_attempted = 3
+        try:
+            jobs_bg_jobs = scrape_jobs_bg_jobs()
+            for job in jobs_bg_jobs:
+                if save_job(job):
+                    new_jobs_saved += 1
+        except Exception as e:
+            logger.error(f"Error during jobs.bg scrape: {e}")
+            errors.append(f"jobs.bg error: {e}")
+    else:
+        logger.info("jobs.bg scraping is disabled (JOBS_BG_ENABLED = False in config.py); skipping.")
+
     # Success is True if at least one source worked; partial failures are still
     # reported through error_msg and shown as a warning in the UI.
-    success = len(errors) < 3
+    success = len(errors) < sources_attempted
     error_msg = "; ".join(errors) if errors else ""
     
     logger.info(f"Refresh completed. Saved {new_jobs_saved} new jobs in total.")
@@ -259,6 +264,31 @@ def api_update_company():
             'success': False, 
             'error': 'Грешка при записване или невалидна връзка (цикличност/двустепенна йерархия).'
         })
+
+def _exit_process():
+    """Ends the server process (and, with the reloader, the process watching it)."""
+    logging.shutdown()  # flush app.log
+    # os._exit stops at once, even in the middle of a refresh cycle; Playwright's driver
+    # notices that its parent is gone and closes its browser. Exit code 0 also makes the
+    # reloader's watcher process exit instead of restarting the server.
+    os._exit(0)
+
+@app.route('/api/shutdown', methods=['POST'])
+def api_shutdown():
+    """
+    API endpoint behind the "Изход" button: stops the server.
+    Expects JSON: { "confirm": true }
+    The JSON body is required on purpose: a page from another website cannot send JSON
+    here without the browser asking this server first, so it cannot stop the server.
+    """
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or data.get('confirm') is not True:
+        return jsonify({'success': False, 'error': 'Invalid request data.'}), 400
+
+    logger.info("Shutdown requested from the UI. Stopping the server...")
+    # Delay the exit so that this response reaches the browser first.
+    threading.Timer(0.5, _exit_process).start()
+    return jsonify({'success': True})
 
 if __name__ == '__main__':
     logger.info(f"Starting Flask server on port {PORT}...")

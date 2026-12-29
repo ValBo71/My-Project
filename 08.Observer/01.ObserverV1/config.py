@@ -30,6 +30,12 @@ if os.path.exists(credentials_path):
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/115.0.0.0 Safari/537.36"
 MAX_WORKERS = 10  # Number of parallel threads to fetch job detail pages
 
+# jobs.bg scraping is switched off: since 2026-12-17 DataDome answers every automated
+# browser (Playwright Chromium and real Chrome alike) with HTTP 403, so each attempt only
+# produced an error. Already-saved jobs.bg listings stay in the database.
+# Set to True to try again.
+JOBS_BG_ENABLED = False
+
 # Flask configurations
 FLASK_DEBUG = True
 PORT = 5000
