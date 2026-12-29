@@ -36,6 +36,9 @@ python_portable/
 database/
 uploads/
 
+# Output of the server when it runs without a console window (run_hidden.pyw)
+catalog.log
+
 # IDE / Editor configuration
 .idea/
 .vscode/

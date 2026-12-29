@@ -2,14 +2,6 @@
 title Printing Catalog Server
 echo Checking environment...
 
-:: 0. Create a Desktop shortcut with a custom icon on first run
-if not exist "%USERPROFILE%\Desktop\Printing Catalog.lnk" (
-    if exist "%~dp0assets\icon.ico" (
-        echo Creating Desktop shortcut...
-        powershell -NoProfile -Command "$s = (New-Object -ComObject WScript.Shell).CreateShortcut('%USERPROFILE%\Desktop\Printing Catalog.lnk'); $s.TargetPath = '%~f0'; $s.WorkingDirectory = '%~dp0'; $s.IconLocation = '%~dp0assets\icon.ico'; $s.Save()"
-    )
-)
-
 :: 1. Check if system python is available in PATH
 python --version >nul 2>&1
 if errorlevel 1 goto nopathpython
@@ -67,6 +59,18 @@ set PYTHON_EXE=python
 echo Installing/Verifying dependencies...
 %PYTHON_EXE% -m pip install -r requirements.txt
 if errorlevel 1 goto piperror
+
+:: Create a Desktop shortcut with a custom icon on first run. The shortcut starts
+:: run_hidden.pyw with the pythonw.exe of the Python chosen above, so from then on
+:: the app runs without a console window (this file stays the way to run it with one).
+set "PYTHONW_EXE=%~dp0python_portable\pythonw.exe"
+if /i "%PYTHON_EXE%"=="python" set "PYTHONW_EXE=%~dp0.venv\Scripts\pythonw.exe"
+if not exist "%USERPROFILE%\Desktop\Printing Catalog.lnk" (
+    if exist "%~dp0assets\icon.ico" if exist "%PYTHONW_EXE%" (
+        echo Creating Desktop shortcut...
+        powershell -NoProfile -Command "$s = (New-Object -ComObject WScript.Shell).CreateShortcut('%USERPROFILE%\Desktop\Printing Catalog.lnk'); $s.TargetPath = '%PYTHONW_EXE%'; $s.Arguments = [char]34 + '%~dp0run_hidden.pyw' + [char]34; $s.WorkingDirectory = '%~dp0'; $s.IconLocation = '%~dp0assets\icon.ico'; $s.Save()"
+    )
+)
 
 :: Ensure required directories exist
 if not exist database mkdir database
