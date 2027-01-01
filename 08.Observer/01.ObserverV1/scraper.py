@@ -95,7 +95,7 @@ def scrape_linkedin_jobs():
     import re
     import time
     from config import LINKEDIN_URL, LINKEDIN_EMAIL, LINKEDIN_PASSWORD, LINKEDIN_SESSION_PATH
-    from parser import extract_leave_days, extract_salary, extract_tech_stack_from_text, is_qa_title
+    from parser import extract_leave_days, extract_salary, extract_tech_stack_from_text, extract_linkedin_panel_date, is_qa_title
     
     logger.info("Starting LinkedIn scraping cycle...")
     
@@ -263,6 +263,25 @@ def scrape_linkedin_jobs():
                     logger.warning(f"LinkedIn description panel did not update for: {title} at {company}; skipping it.")
                     continue
                 prev_description = description
+
+                # The list shows "Viewed" instead of a date for jobs already opened on LinkedIn;
+                # without a date save_job would store today's. The detail panel always has it.
+                if date_published == "N/A":
+                    deadline = time.time() + 3
+                    while date_published == "N/A" and time.time() < deadline:
+                        date_published = extract_linkedin_panel_date(page.evaluate(
+                            # The panel is a "lazy-column" too, so exclude only the first one (the list)
+                            """() => {
+                                const list = document.querySelector('[data-testid="lazy-column"]');
+                                return [...document.querySelectorAll('p')]
+                                    .filter(p => !list || !list.contains(p))
+                                    .map(p => p.innerText);
+                            }"""
+                        ))
+                        if date_published == "N/A":
+                            page.wait_for_timeout(300)
+                    if date_published == "N/A":
+                        logger.warning(f"No publish date found for: {title} at {company}; today's date will be used.")
 
                 requirements = extract_tech_stack_from_text(description)
                 leave_days = extract_leave_days(description)

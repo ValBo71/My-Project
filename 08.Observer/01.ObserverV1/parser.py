@@ -18,6 +18,23 @@ def is_qa_title(title):
     """Returns True if a job title looks like a software QA/testing role."""
     return bool(QA_TITLE_RE.search(title)) and not NON_QA_TITLE_RE.search(title)
 
+# Detail panel header: "Sofia, Bulgaria · Reposted 2 days ago · 14 people clicked apply"
+LINKEDIN_PANEL_DATE_RE = re.compile(
+    r"·\s*(?:Reposted\s+)?(\d+\s+(?:minute|hour|day|week|month)s?\s+ago)\s*(?:·|$)",
+    re.IGNORECASE
+)
+
+def extract_linkedin_panel_date(paragraphs):
+    """
+    Finds the relative publish date ("2 days ago") in the detail panel's paragraphs.
+    Returns "N/A" if there is none.
+    """
+    for text in paragraphs:
+        match = LINKEDIN_PANEL_DATE_RE.search(text.strip())
+        if match:
+            return match.group(1)
+    return "N/A"
+
 def parse_job_listings(html_content):
     """
     Parses the main dev.bg job search list page.
