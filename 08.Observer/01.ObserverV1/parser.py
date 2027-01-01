@@ -5,6 +5,19 @@ from datetime import datetime, timedelta
 
 logger = logging.getLogger(__name__)
 
+# LinkedIn pads short result pages with unrelated jobs (mechanics, food safety, ...),
+# so only titles that name a QA/testing role are kept.
+QA_TITLE_RE = re.compile(
+    r"\b(?:\w*QA|QE|SDET|quality\s+assurance|quality\s+(?:\w+\s+)?engineer(?:ing)?"
+    r"|test(?:s|er|ers|ing)?|automation|тест\w*)\b",
+    re.IGNORECASE
+)
+NON_QA_TITLE_RE = re.compile(r"\bHACCP\b", re.IGNORECASE)
+
+def is_qa_title(title):
+    """Returns True if a job title looks like a software QA/testing role."""
+    return bool(QA_TITLE_RE.search(title)) and not NON_QA_TITLE_RE.search(title)
+
 def parse_job_listings(html_content):
     """
     Parses the main dev.bg job search list page.

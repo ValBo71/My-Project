@@ -95,7 +95,7 @@ def scrape_linkedin_jobs():
     import re
     import time
     from config import LINKEDIN_URL, LINKEDIN_EMAIL, LINKEDIN_PASSWORD, LINKEDIN_SESSION_PATH
-    from parser import extract_leave_days, extract_salary, extract_tech_stack_from_text
+    from parser import extract_leave_days, extract_salary, extract_tech_stack_from_text, is_qa_title
     
     logger.info("Starting LinkedIn scraping cycle...")
     
@@ -210,6 +210,10 @@ def scrape_linkedin_jobs():
                 
                 # Check if the title and company are valid (avoid non-job links like Privacy & Terms)
                 if not title or company == "N/A" or not company or any(x in title.lower() for x in ["privacy", "terms", "business services", "...more"]):
+                    continue
+
+                if not is_qa_title(title):
+                    logger.info(f"Skipping non-QA LinkedIn job: {title} at {company}")
                     continue
 
                 # Click the card to get the Job ID and URL
