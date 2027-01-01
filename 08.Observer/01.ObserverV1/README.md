@@ -9,6 +9,8 @@ This is a web application developed in **Python (Flask)** and **SQLite** that au
 1. **Multi-Source Scraping:**
    * **dev.bg**: Rapid parallel scraping (`ThreadPoolExecutor`) of detail pages, enhanced by direct salary badge extraction from main listing pages with automatic BGN conversion.
    * **LinkedIn**: Automated scraping using **Playwright** with session cookies support to bypass login walls and CAPTCHAs.
+     * The search covers the **last 7 days** only (`f_TPR=r604800` in `LINKEDIN_URL`, `config.py`), so months-old listings no longer show up as new.
+     * LinkedIn pads short result pages with unrelated jobs, so only titles naming a **QA/testing role** are saved (`is_qa_title()` in `parser.py`). Skipped titles are written to `app.log` as `Skipping non-QA LinkedIn job`.
    * **jobs.bg**: Specialized scraper bypassing DataDome protection, with support for extracting descriptions from both standard elements and inline sandboxes (iframes).
 
 2. **Date Standardization & Chronological Sorting:**
