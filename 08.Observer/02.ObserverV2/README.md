@@ -32,6 +32,8 @@ This version (**Observer v2**) is an upgraded version of the original observer p
 * **Multi-Source Scraping:**
   * **dev.bg**: Rapid parallel scraping (`ThreadPoolExecutor`) of detail pages, with direct salary badge extraction.
   * **LinkedIn**: Scrapes listings using **Playwright** with session cookies to bypass login walls.
+    * The default search covers the **last 7 days** only (`f_TPR=r604800` in `LINKEDIN_URL`, `config.py`). A link saved in the Settings tab is used as is.
+    * When the search itself is for a QA role, only titles naming a **QA/testing role** are saved (`is_qa_search()` and `is_qa_title()` in `parser.py`). Skipped titles are written to `app.log` as `Skipping non-QA LinkedIn job`. Searches for other roles are not filtered.
   * **jobs.bg**: Specialized scraper bypassing DataDome protection and extracting descriptions from inline iframes.
 * **Chronological Sorting & Date Standardization:**
   * Dates are standardized in `DD.MM.YYYY` format and sorted globally.

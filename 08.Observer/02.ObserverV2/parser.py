@@ -2,8 +2,47 @@ from bs4 import BeautifulSoup
 import re
 import logging
 from datetime import datetime, timedelta
+from urllib.parse import parse_qs, urlparse
 
 logger = logging.getLogger(__name__)
+
+# LinkedIn pads short result pages with unrelated jobs (mechanics, food safety, ...),
+# so only titles that name a QA/testing role are kept.
+QA_TITLE_RE = re.compile(
+    r"\b(?:\w*QA|QE|SDET|quality\s+assurance|quality\s+(?:\w+\s+)?engineer(?:ing)?"
+    r"|test(?:s|er|ers|ing)?|automation|тест\w*)\b",
+    re.IGNORECASE
+)
+NON_QA_TITLE_RE = re.compile(r"\bHACCP\b", re.IGNORECASE)
+
+def is_qa_title(title):
+    """Returns True if a job title looks like a software QA/testing role."""
+    return bool(QA_TITLE_RE.search(title)) and not NON_QA_TITLE_RE.search(title)
+
+def is_qa_search(url):
+    """
+    Returns True if a LinkedIn search URL looks for QA/testing roles. The URL is set by the
+    user in the Settings tab, so the title filter must not touch searches for other roles.
+    """
+    keywords = parse_qs(urlparse(url).query).get('keywords', [''])[0]
+    return is_qa_title(keywords)
+
+# Detail panel header: "Sofia, Bulgaria · Reposted 2 days ago · 14 people clicked apply"
+LINKEDIN_PANEL_DATE_RE = re.compile(
+    r"·\s*(?:Reposted\s+)?(\d+\s+(?:minute|hour|day|week|month)s?\s+ago)\s*(?:·|$)",
+    re.IGNORECASE
+)
+
+def extract_linkedin_panel_date(paragraphs):
+    """
+    Finds the relative publish date ("2 days ago") in the detail panel's paragraphs.
+    Returns "N/A" if there is none.
+    """
+    for text in paragraphs:
+        match = LINKEDIN_PANEL_DATE_RE.search(text.strip())
+        if match:
+            return match.group(1)
+    return "N/A"
 
 def parse_job_listings(html_content):
     """

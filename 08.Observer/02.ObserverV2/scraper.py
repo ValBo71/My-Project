@@ -96,9 +96,10 @@ def scrape_linkedin_jobs(url=None):
     import re
     import time
     from config import LINKEDIN_URL, LINKEDIN_EMAIL, LINKEDIN_PASSWORD, LINKEDIN_SESSION_PATH
-    from parser import extract_leave_days, extract_salary, extract_tech_stack_from_text
+    from parser import extract_leave_days, extract_salary, extract_tech_stack_from_text, extract_linkedin_panel_date, is_qa_search, is_qa_title
     
     target_url = url if url else LINKEDIN_URL
+    qa_only = is_qa_search(target_url)
     
     logger.info("Starting LinkedIn scraping cycle...")
     
@@ -218,6 +219,10 @@ def scrape_linkedin_jobs(url=None):
                 if not title or company == "N/A" or not company or any(x in title.lower() for x in ["privacy", "terms", "business services", "...more"]):
                     continue
 
+                if qa_only and not is_qa_title(title):
+                    logger.info(f"Skipping non-QA LinkedIn job: {title} at {company}")
+                    continue
+
                 # Click the card to get the Job ID and URL
                 card.click()
                 if was_selected:
@@ -265,6 +270,25 @@ def scrape_linkedin_jobs(url=None):
                     logger.warning(f"LinkedIn description panel did not update for: {title} at {company}; skipping it.")
                     continue
                 prev_description = description
+
+                # The list shows "Viewed" instead of a date for jobs already opened on LinkedIn;
+                # without a date save_job would store today's. The detail panel always has it.
+                if date_published == "N/A":
+                    deadline = time.time() + 3
+                    while date_published == "N/A" and time.time() < deadline:
+                        date_published = extract_linkedin_panel_date(page.evaluate(
+                            # The panel is a "lazy-column" too, so exclude only the first one (the list)
+                            """() => {
+                                const list = document.querySelector('[data-testid="lazy-column"]');
+                                return [...document.querySelectorAll('p')]
+                                    .filter(p => !list || !list.contains(p))
+                                    .map(p => p.innerText);
+                            }"""
+                        ))
+                        if date_published == "N/A":
+                            page.wait_for_timeout(300)
+                    if date_published == "N/A":
+                        logger.warning(f"No publish date found for: {title} at {company}; today's date will be used.")
 
                 requirements = extract_tech_stack_from_text(description)
                 leave_days = extract_leave_days(description)
